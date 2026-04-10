@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>산부인과 퀴즈</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #f5f5f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  #app { background: #fff; border-radius: 16px; padding: 2rem; max-width: 640px; width: 100%; box-shadow: 0 2px 16px rgba(0,0,0,0.08); }
+  .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
+  .title { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+  .score-badge { font-size: 13px; color: #555; background: #f0f0f0; padding: 5px 12px; border-radius: 99px; }
+  .progress-bg { height: 5px; background: #eee; border-radius: 99px; margin-bottom: 1.5rem; }
+  .progress-fill { height: 5px; background: #B7436A; border-radius: 99px; transition: width 0.35s; }
+  .q-meta { font-size: 13px; color: #888; margin-bottom: 0.4rem; }
+  .q-type-badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 99px; margin-left: 6px; vertical-align: middle; }
+  .badge-mc { background: #FBEAF0; color: #B7436A; }
+  .badge-ox { background: #E1F5EE; color: #0F6E56; }
+  .q-text { font-size: 17px; font-weight: 500; color: #1a1a1a; margin-bottom: 1.5rem; line-height: 1.6; }
+  .choices { display: flex; flex-direction: column; gap: 10px; }
+  .ox-choices { display: flex; gap: 12px; }
+  .choice-btn { text-align: left; background: #fff; border: 1px solid #ddd; border-radius: 12px; padding: 13px 16px; font-size: 15px; color: #1a1a1a; cursor: pointer; transition: background 0.15s, border-color 0.15s; display: flex; gap: 10px; align-items: flex-start; width: 100%; }
+  .choice-btn:hover:not(:disabled) { background: #f7f7f7; border-color: #bbb; }
+  .ox-btn { flex: 1; justify-content: center; font-size: 24px; font-weight: 600; padding: 18px; border-radius: 12px; }
+  .choice-btn.correct { background: #EAF3DE; border-color: #3B6D11; color: #27500A; }
+  .choice-btn.wrong { background: #FCEBEB; border-color: #A32D2D; color: #791F1F; }
+  .choice-btn.reveal { background: #EAF3DE; border-color: #3B6D11; color: #27500A; }
+  .choice-label { font-weight: 600; min-width: 20px; color: #B7436A; }
+  .choice-btn.correct .choice-label, .choice-btn.reveal .choice-label { color: #27500A; }
+  .choice-btn.wrong .choice-label { color: #791F1F; }
+  .explanation { margin-top: 1rem; padding: 12px 14px; background: #f8f8f8; border-radius: 10px; font-size: 14px; color: #444; line-height: 1.65; border-left: 3px solid #B7436A; }
+  .next-btn { margin-top: 1.25rem; width: 100%; padding: 14px; background: #B7436A; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+  .next-btn:hover { opacity: 0.88; }
+  .result-wrap { text-align: center; padding: 1.5rem 0; }
+  .result-score { font-size: 52px; font-weight: 700; color: #B7436A; }
+  .result-sub { font-size: 15px; color: #888; margin-top: 0.4rem; margin-bottom: 1rem; }
+  .result-grade { font-size: 20px; font-weight: 600; color: #1a1a1a; margin-bottom: 0.5rem; }
+  .result-comment { font-size: 14px; color: #666; margin-bottom: 1.75rem; }
+  .restart-btn { padding: 13px 36px; background: #B7436A; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .restart-btn:hover { opacity: 0.88; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="quiz-screen">
+    <div class="header">
+      <span class="title">산부인과 퀴즈</span>
+      <span class="score-badge" id="score-display">점수: 0 / 0</span>
+    </div>
+    <div class="progress-bg"><div class="progress-fill" id="prog" style="width:0%"></div></div>
+    <div class="q-meta">
+      <span id="q-num">문제 1 / 12</span>
+      <span class="q-type-badge" id="q-type-badge"></span>
+    </div>
+    <div class="q-text" id="q-text"></div>
+    <div id="choices-area"></div>
+    <div class="explanation" id="explanation" style="display:none"></div>
+    <button class="next-btn" id="next-btn" style="display:none" onclick="nextQ()">다음 문제 →</button>
+  </div>
+  <div id="result-screen" style="display:none">
+    <div class="result-wrap">
+      <div class="result-score" id="final-score"></div>
+      <div class="result-sub">/ 12문제</div>
+      <div class="result-grade" id="final-grade"></div>
+      <div class="result-comment" id="final-comment"></div>
+      <button class="restart-btn" onclick="restart()">다시 풀기</button>
+    </div>
+  </div>
+</div>
+<script>
+const questions = [
+  { type:'mc', q:'32세 초산부가 임신 39주에 내원하였다. 자궁경부 개대 4cm, 소실 80%, 선진부 station -1이다. 30분간 자궁수축이 없었다. 가장 적절한 처치는?', choices:['즉시 제왕절개','옥시토신으로 유도분만','계속 관찰','prostaglandin 경부 숙화 후 유도분만'], answer:1, exp:'자궁경부가 충분히 숙화(개대 4cm, 소실 80%)되어 있고 만삭이므로 옥시토신을 이용한 유도분만이 적절합니다. 경부 숙화가 불충분할 때 prostaglandin을 먼저 사용합니다.' },
+  { type:'ox', q:'전치태반(placenta previa)은 무통성 질출혈이 특징적이며, 내진은 금기이다.', answer:true, exp:'맞습니다. 전치태반은 통증 없는 선홍색 질출혈이 특징입니다. 내진 시 태반을 자극해 대량출혈을 유발할 수 있으므로 절대 금기입니다.' },
+  { type:'mc', q:'임신 10주 산모에서 혈압 150/100 mmHg, 단백뇨 2+가 확인되었다. 가장 적합한 진단은?', choices:['임신성 고혈압','자간전증(preeclampsia)','만성 고혈압에 중복된 자간전증','자간증(eclampsia)'], answer:2, exp:'임신 20주 이전에 고혈압과 단백뇨가 동반된 경우 임신 전부터 존재하던 만성 고혈압에 자간전증이 중복된 superimposed preeclampsia를 의심해야 합니다.' },
+  { type:'ox', q:'태반조기박리(abruptio placentae)는 전형적으로 통증을 동반한 질출혈이 나타나며, 자궁이 판자처럼 딱딱하게 촉진될 수 있다.', answer:true, exp:'맞습니다. 태반조기박리는 갑작스러운 복통과 질출혈이 특징이며, 자궁 근육 내 출혈로 인해 자궁이 매우 딱딱해지는 "wooden uterus" 소견을 보입니다.' },
+  { type:'mc', q:'자궁경부암의 가장 흔한 조직형은?', choices:['선암종(adenocarcinoma)','편평세포암종(squamous cell carcinoma)','소세포암종','투명세포암종'], answer:1, exp:'자궁경부암의 약 70~80%는 편평세포암종으로, HPV 감염과 밀접하게 연관됩니다. 최근 선암종의 비율이 증가하는 추세입니다.' },
+  { type:'ox', q:'CA-125는 자궁내막암보다 난소암에서 더 유용한 종양 표지자이다.', answer:true, exp:'맞습니다. CA-125는 난소 상피성 암종에서 주로 상승하며 추적 관찰에 유용합니다. 자궁내막암의 표지자로는 HE4가 더 유용하게 사용됩니다.' },
+  { type:'mc', q:'자궁근종(uterine myoma)에서 가장 흔한 임상 양상은?', choices:['무증상','월경과다','골반통','불임'], answer:0, exp:'자궁근종 환자의 약 50~60%는 무증상입니다. 증상이 있을 경우 월경과다가 가장 흔하며, 점막하 근종에서 특히 두드러집니다.' },
+  { type:'ox', q:'자궁외임신(ectopic pregnancy)에서 혈청 β-hCG는 정상 자궁 내 임신처럼 48시간마다 66% 이상 증가하는 양상을 보인다.', answer:false, exp:'틀렸습니다. 정상 자궁 내 임신에서 β-hCG는 48시간마다 최소 66% 이상 증가합니다. 자궁외임신에서는 이 증가 속도가 비정상적으로 느리거나 정체·감소하는 경우가 많습니다.' },
+  { type:'mc', q:'산후출혈(postpartum hemorrhage)의 가장 흔한 원인은?', choices:['자궁열상','자궁이완증(uterine atony)','태반잔류','응고장애'], answer:1, exp:'산후출혈의 약 70~80%는 자궁이완증에 의합니다. 초기 처치로 자궁 마사지와 옥시토신 투여를 시행합니다.' },
+  { type:'ox', q:'PCOS의 Rotterdam 진단기준은 희발배란, 고안드로겐혈증, 초음파상 다낭성 난소 소견 중 2가지 이상을 만족해야 한다.', answer:true, exp:'맞습니다. Rotterdam 기준은 ① 희발/무배란, ② 임상적·생화학적 고안드로겐증, ③ 초음파상 다낭성 난소 중 2가지 이상을 만족할 때 진단합니다.' },
+  { type:'mc', q:'임신 중 발생한 심부정맥혈전증(DVT) 치료로 가장 적절한 약물은?', choices:['와파린(warfarin)','저분자량 헤파린(LMWH)','아스피린','리바록사반(rivaroxaban)'], answer:1, exp:'임신 중 항응고 치료의 1차 선택은 LMWH입니다. 와파린은 태반을 통과해 태아 기형 및 출혈을 유발할 수 있어 금기이며, DOAC도 임신 중 사용하지 않습니다.' },
+  { type:'mc', q:'자간전증 중증 기준에 해당하지 않는 것은?', choices:['수축기 혈압 >= 160 mmHg','혈소판 < 100,000/uL','단백뇨 2+ (dipstick)','두통 또는 시각 장애'], answer:2, exp:'중증 자간전증의 기준에 단백뇨 정도 자체는 포함되지 않습니다. 혈압(>=160/110), 혈소판감소증(<100,000), 신기능 이상, 간기능 이상, 폐부종, 두통·시각 증상이 중증 기준에 해당합니다.' }
+];
+
+let current=0, score=0, answered=false;
+const labels=['A','B','C','D'];
+
+function render(){
+  answered=false;
+  const q=questions[current];
+  document.getElementById('q-num').textContent='문제 '+(current+1)+' / '+questions.length;
+  const badge=document.getElementById('q-type-badge');
+  badge.textContent=q.type==='mc'?'4지선다':'O / X';
+  badge.className='q-type-badge '+(q.type==='mc'?'badge-mc':'badge-ox');
+  document.getElementById('q-text').textContent=q.q;
+  document.getElementById('prog').style.width=((current/questions.length)*100)+'%';
+  document.getElementById('score-display').textContent='점수: '+score+' / '+current;
+  document.getElementById('explanation').style.display='none';
+  document.getElementById('next-btn').style.display='none';
+  const area=document.getElementById('choices-area');
+  area.innerHTML='';
+  if(q.type==='mc'){
+    const div=document.createElement('div');
+    div.className='choices';
+    q.choices.forEach(function(c,i){
+      const btn=document.createElement('button');
+      btn.className='choice-btn';
+      btn.innerHTML='<span class="choice-label">'+labels[i]+'</span><span>'+c+'</span>';
+      btn.onclick=function(){selectMC(i);};
+      div.appendChild(btn);
+    });
+    area.appendChild(div);
+  } else {
+    const div=document.createElement('div');
+    div.className='ox-choices';
+    ['O','X'].forEach(function(v){
+      const btn=document.createElement('button');
+      btn.className='choice-btn ox-btn';
+      btn.textContent=v;
+      btn.onclick=function(){selectOX(v==='O');};
+      div.appendChild(btn);
+    });
+    area.appendChild(div);
+  }
+}
+
+function selectMC(i){
+  if(answered)return;
+  answered=true;
+  const q=questions[current];
+  const btns=document.querySelectorAll('.choice-btn');
+  btns.forEach(function(b){b.disabled=true;});
+  if(i===q.answer){score++;btns[i].classList.add('correct');}
+  else{btns[i].classList.add('wrong');btns[q.answer].classList.add('reveal');}
+  showExp(q.exp);
+}
+
+function selectOX(val){
+  if(answered)return;
+  answered=true;
+  const q=questions[current];
+  const btns=document.querySelectorAll('.choice-btn');
+  btns.forEach(function(b){b.disabled=true;});
+  const idx=val?0:1;
+  const correctIdx=q.answer?0:1;
+  if(val===q.answer){score++;btns[idx].classList.add('correct');}
+  else{btns[idx].classList.add('wrong');btns[correctIdx].classList.add('reveal');}
+  showExp(q.exp);
+}
+
+function showExp(text){
+  document.getElementById('score-display').textContent='점수: '+score+' / '+(current+1);
+  const exp=document.getElementById('explanation');
+  exp.textContent=text;
+  exp.style.display='block';
+  const nb=document.getElementById('next-btn');
+  nb.style.display='block';
+  nb.textContent=current<questions.length-1?'다음 문제 →':'결과 보기';
+}
+
+function nextQ(){
+  current++;
+  if(current>=questions.length){showResult();return;}
+  render();
+}
+
+function showResult(){
+  document.getElementById('quiz-screen').style.display='none';
+  document.getElementById('result-screen').style.display='block';
+  document.getElementById('prog').style.width='100%';
+  document.getElementById('final-score').textContent=score;
+  const pct=score/questions.length;
+  let grade, comment;
+  if(pct>=0.9){grade='탁월한 성적!';comment='산부인과 국가고시 완벽 대비 수준입니다.';}
+  else if(pct>=0.75){grade='우수한 성적';comment='조금만 더 다듬으면 완벽합니다.';}
+  else if(pct>=0.5){grade='보통';comment='틀린 문제 위주로 다시 복습해보세요.';}
+  else{grade='좀 더 공부가 필요해요';comment='산과/부인과 핵심 개념을 다시 정리해보세요.';}
+  document.getElementById('final-grade').textContent=grade;
+  document.getElementById('final-comment').textContent=comment;
+}
+
+function restart(){
+  current=0;score=0;
+  document.getElementById('quiz-screen').style.display='block';
+  document.getElementById('result-screen').style.display='none';
+  render();
+}
+
+render();
+</script>
+</body>
+</html>
